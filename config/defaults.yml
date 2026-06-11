@@ -1,0 +1,5 @@
+# Defaults for prompt rendering during eval runs.
+RUN_ID: 42
+MODEL: eval-model
+DATASET: smoke
+INSTRUCTIONS: Answer with a short justification.
