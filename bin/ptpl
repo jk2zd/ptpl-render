@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../lib/config.sh
+source "$SCRIPT_DIR/../lib/config.sh"
+# shellcheck source=../lib/render.sh
+source "$SCRIPT_DIR/../lib/render.sh"
+
+usage() {
+  cat <<'USAGE'
+Usage: ptpl --template FILE [--config FILE] [--set NAME=VALUE] [--allow-missing] [--list-vars]
+
+Render ${NAME} and $NAME placeholders in a prompt template.
+Environment variables win over --set values, which win over YAML defaults.
+USAGE
+}
+
+main() {
+  local template=""
+  local config=""
+  local allow_missing="0"
+  local list_vars="0"
+  local -a overrides=()
+  local pair
+
+  while (($# > 0)); do
+    case "$1" in
+      --template)
+        if (($# < 2)); then
+          printf 'ptpl: --template needs a file\n' >&2
+          return 2
+        fi
+        template="$2"
+        shift 2
+        ;;
+      --config)
+        if (($# < 2)); then
+          printf 'ptpl: --config needs a file\n' >&2
+          return 2
+        fi
+        config="$2"
+        shift 2
+        ;;
+      --set)
+        if (($# < 2)); then
+          printf 'ptpl: --set needs NAME=VALUE\n' >&2
+          return 2
+        fi
+        overrides+=("$2")
+        shift 2
+        ;;
+      --allow-missing)
+        allow_missing="1"
+        shift
+        ;;
+      --list-vars)
+        list_vars="1"
+        shift
+        ;;
+      -h|--help)
+        usage
+        return 0
+        ;;
+      *)
+        printf 'ptpl: unknown option: %s\n' "$1" >&2
+        return 2
+        ;;
+    esac
+  done
+
+  if [[ -z "$template" ]]; then
+    printf 'ptpl: --template is required\n' >&2
+    return 2
+  fi
+
+  config_reset
+  if [[ -n "$config" ]]; then
+    config_parse_file "$config" || return 2
+  fi
+  for pair in "${overrides[@]}"; do
+    config_set_override "$pair" || return 2
+  done
+  config_resolve
+
+  if [[ "$list_vars" == "1" ]]; then
+    config_list_vars
+    return 0
+  fi
+
+  render_template_file "$template" "$allow_missing"
+}
+
+main "$@"
